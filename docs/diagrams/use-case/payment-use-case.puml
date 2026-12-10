@@ -1,0 +1,37 @@
+@startuml
+left to right direction
+skinparam defaultFontName "Segoe UI"
+skinparam shadowing false
+skinparam linetype polyline
+
+actor "Người nộp tiền" as Payer
+
+rectangle "Hệ thống thanh toán học phí" {
+    usecase "UC01 · Đăng nhập" as UC01
+    usecase "UC02 · Xem hồ sơ tài khoản" as UC02
+    usecase "UC03 · Xem số dư" as UC03
+    usecase "UC04 · Tra cứu học phí" as UC04
+    usecase "UC05 · Khởi tạo thanh toán" as UC05
+    usecase "UC06 · Xác nhận thanh toán\nbằng OTP" as UC06
+    usecase "UC07 · Xem lịch sử giao dịch" as UC07
+    usecase "UC08 · Đăng xuất" as UC08
+    usecase "UC09 · Gửi OTP qua email" as UC09
+    usecase "UC10 · Gửi email xác nhận\nthanh toán" as UC10
+}
+
+actor "Máy chủ email SMTP" as SMTP
+
+Payer -- UC01
+Payer -- UC02
+Payer -- UC03
+Payer -- UC04
+Payer -- UC05
+Payer -- UC06
+Payer -- UC07
+Payer -- UC08
+
+UC05 ..> UC09 : <<include>>
+UC06 ..> UC10 : <<include>>
+UC09 -- SMTP
+UC10 -- SMTP
+@enduml

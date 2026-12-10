@@ -8,7 +8,7 @@ payment system là hệ thống thanh toán học phí đại học theo kiến 
 ## Mục lục
 
 - [1. Tổng quan và chức năng](#1-tổng-quan-và-chức-năng)
-- [2. Use case](#2-use-case)
+- [2. Use case Diagram](#2-use-case-diagram)
 - [3. ERD](#3-erd)
 - [4. Kiến trúc hệ thống](#4-kiến-trúc-hệ-thống)
 - [Lựa chọn kiến trúc](#lựa-chọn-kiến-trúc)
@@ -73,21 +73,22 @@ Người nộp tiền được xác định thông qua tài khoản đang đăng
 | UC02 | Xem hồ sơ tài khoản | Hiển thị họ tên, email, số điện thoại và ngày tạo tài khoản của người dùng đang đăng nhập. |
 | UC03 | Xem số dư | Truy xuất và hiển thị số dư của tài khoản người dùng hiện tại. |
 | UC04 | Tra cứu học phí | Tra cứu thông tin sinh viên, số tiền học phí và trạng thái thanh toán theo mã sinh viên. |
-| UC05 | Khởi tạo thanh toán và gửi OTP | Kiểm tra các điều kiện thanh toán, tạo `paymentId`, lưu thông tin yêu cầu thanh toán và gửi mã OTP đến email người nộp tiền. |
-| UC06 | Xác nhận thanh toán bằng OTP | Xác thực OTP, thực hiện khấu trừ số dư, cập nhật trạng thái học phí, ghi nhận lịch sử giao dịch và gửi email xác nhận thanh toán thành công. |
+| UC05 | Khởi tạo thanh toán | Kiểm tra điều khoản, trạng thái học phí và số dư, tạo `paymentId` và lưu yêu cầu thanh toán trước khi gửi OTP (UC09). |
+| UC06 | Xác nhận thanh toán bằng OTP | Xác thực OTP, khấu trừ số dư, cập nhật trạng thái học phí, ghi nhận lịch sử giao dịch và gửi email xác nhận (UC10). |
 | UC07 | Xem lịch sử giao dịch | Truy xuất và hiển thị các giao dịch có trạng thái `PAID` thuộc tài khoản người dùng đang đăng nhập. |
 | UC08 | Đăng xuất | Xóa JWT và trạng thái đăng nhập tại Frontend. |
+| UC09 | Gửi OTP qua email | Gửi mã OTP của yêu cầu thanh toán đến email người nộp tiền qua SMTP. |
+| UC10 | Gửi email xác nhận thanh toán | Gửi email xác nhận qua SMTP sau khi cập nhật học phí và ghi nhận giao dịch. |
 
 ## 2.2 Use Case Diagram
-<p align="center">
-  <img src="./docs/diagrams/use-case/UseCaseDiagram.png" alt="Use case" width="600">
-</p>
+
+![Sơ đồ use case hệ thống thanh toán học phí](docs/diagrams/use-case/payment-use-case.svg)
+
+Quan hệ `«include»` thể hiện hai bước bắt buộc trong luồng thành công. Khi khởi tạo thanh toán, hệ thống gửi OTP qua SMTP. Khi xác nhận thanh toán thành công, hệ thống gửi email xác nhận qua SMTP.
+
+[Mã nguồn PlantUML](docs/diagrams/use-case/payment-use-case.puml)
 
 ## 3. ERD
-
-User được định danh bằng `id` và liên kết với tài khoản đăng nhập bằng `user_id`; không lưu `student_id`. Mã sinh viên vẫn nằm ở Tuition và được nhập khi tra cứu học phí, độc lập với người nộp tiền.
-
-Với database đã khởi tạo trước thay đổi này, chạy `migrations/002_remove_user_student_id.up.sql` trước khi triển khai User service hoặc chạy lại seed. Migration xóa cột `users.student_id` cùng ràng buộc unique tương ứng; dữ liệu mã sinh viên cũ trong cột này sẽ bị xóa. `ddl-auto=update` không tự xóa cột cũ.
 
 `2a. Thuộc tính và liên kết logic suy ra từ entity/seed; các đường nét đứt không phải FOREIGN KEY vật lý.`
 
