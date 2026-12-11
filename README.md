@@ -373,103 +373,17 @@ Các API này yêu cầu JWT và dùng claim `userId` để xác định tài kh
 
 ## 9. Chạy ứng dụng
 
-### Toàn bộ bằng Docker Compose
-
-Chạy tại thư mục chứa `docker-compose.yml`, sau khi hoàn tất các điều kiện cấu hình bên trên:
+Sau khi cấu hình `.env` theo mục 8, chạy lệnh sau từ thư mục chứa `docker-compose.yml` để build và khởi động toàn bộ hệ thống.
 
 ```sh
-# Kiểm tra cú pháp và nội suy cấu hình, không in secret
-docker compose config --quiet
-
-# Build image
-docker compose build
-
-# Khởi động
-docker compose up -d
-
-# Xem trạng thái, bao gồm job đã kết thúc
-docker compose ps -a
-
-# Xem log toàn stack hoặc một nhóm service
-docker compose logs -f
-docker compose logs -f payment otp-service send-email-service
-
-# Build lại và cập nhật container khi source thay đổi
 docker compose up --build -d
-
-# Dừng và gỡ container/network; giữ named volumes
-docker compose down
 ```
 
-`key-generator` và `sqlserver-seed` là job một lần, kết thúc với exit code 0 là bình thường. SQL Server và MySQL có healthcheck; nhiều dependency khác chỉ chờ `service_started`, chưa đảm bảo ứng dụng sẵn sàng nhận request. Payment chưa khai báo dependency trực tiếp vào user, balance, tuition và email.
+Mở [giao diện Payment System](http://localhost:5173).
 
-Dockerfile Java dùng `-DskipTests`: build image thành công không có nghĩa các bài test đã chạy. Không dùng `docker compose down -v` trừ khi chủ động muốn xóa dữ liệu trong named volumes.
-
-### Chạy frontend riêng trên host
-
-Nếu backend chạy trong Docker, có thể dừng frontend container để giải phóng cổng 5173:
-
-```sh
-docker compose stop client
-cd frontend
-npm ci
-```
-
-Chạy trong PowerShell, đặt proxy target cho phiên terminal hiện tại:
-
-```powershell
-$env:AUTH_TARGET = 'http://localhost:3000'
-$env:USER_TARGET = 'http://localhost:3006'
-$env:BALANCE_TARGET = 'http://localhost:3001'
-$env:TUITION_TARGET = 'http://localhost:3002'
-$env:PAYMENT_TARGET = 'http://localhost:8080'
-npm run dev
-```
-
-Trên shell POSIX:
-
-```sh
-AUTH_TARGET=http://localhost:3000 USER_TARGET=http://localhost:3006 BALANCE_TARGET=http://localhost:3001 TUITION_TARGET=http://localhost:3002 PAYMENT_TARGET=http://localhost:8080 npm run dev
-```
-
-Cấu hình Vite thực tế mặc định dùng hostname Docker, không phải localhost. Có thể lưu các URL proxy công khai trên vào `frontend/.env.local` khi tự cấu hình môi trường local. `api.ts` còn hỗ trợ `VITE_AUTH_URL`, `VITE_USER_URL`, `VITE_BALANCE_URL`, `VITE_TUITION_URL`, `VITE_PAYMENT_URL` để thay base URL khi build; không đặt secret trong các biến `VITE_*`.
-
-Kiểm tra frontend theo scripts hiện có:
-
-```sh
-npm run typecheck
-npm run lint
-npm run build
-```
-
-### Chạy backend riêng trên host
-
-Đây không phải cấu hình local hoàn chỉnh có sẵn. Cần dừng container tương ứng để tránh trùng port, cung cấp biến môi trường cho tiến trình và thay địa chỉ kết nối bằng runtime override khi có hỗ trợ:
-
-- SQL Server trên host: `localhost:1434`, thay URL bằng `SPRING_DATASOURCE_URL` với đúng database của module.
-- MySQL trên host: `localhost:3307/otp_service_db`; đặt `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` hoặc các biến OTP tương ứng.
-- Redis: `SPRING_DATA_REDIS_HOST=localhost`, `SPRING_DATA_REDIS_PORT=6379` cho payment.
-- JWT: dùng đường dẫn tuyệt đối trên host cho `JWT_PUBLIC_KEY_PATH`/`JWT_PRIVATE_KEY_PATH`.
-- Auth: `MONGO_URL=mongodb://localhost:27017/payment_system`.
-
-Từ thư mục service Java có Wrapper, sau khi đã cấu hình môi trường:
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-Linux/macOS dùng `./mvnw spring-boot:run`. Riêng OTP không có Wrapper trong repository, chạy `mvn spring-boot:run` tại `Backend/otp-service`.
-
-Tại `Backend/auth-service`, cung cấp biến môi trường trước khi chạy:
-
-```sh
-npm ci
-node app.js
-```
-
-Auth đọc private key khi import module, trước lời gọi `dotenv.config()` trong `app.js`; vì vậy nên truyền biến từ shell. Không dùng `npm run dev` của auth để khởi động server: script đó trỏ đến `scripts/generateKeys.js` không có trong thư mục service.
-
-**Giới hạn chạy payment trên host:** Các client HTTP hiện hard-code hostname Docker (`user-service`, `balance-management`, `tuition-management`, `otp-service`, `email-notification-service`). Override database/Redis không thay các URL này. Nên chạy payment bằng Compose; chạy hoàn toàn local cần developer chuẩn bị phân giải tên/định tuyến tương ứng hoặc bổ sung cấu hình URL trong một thay đổi riêng.
+- Xem trạng thái: `docker compose ps -a`
+- Xem log: `docker compose logs -f`
+- Dừng hệ thống và giữ dữ liệu: `docker compose down`
 
 ## 10. Địa chỉ truy cập
 

@@ -88,31 +88,45 @@ services:
       - |
         set -e
 
-        echo "Waiting for SQL Server..."
+        sql() {
+          /opt/mssql-tools18/bin/sqlcmd \
+            -C -S sqlserver -U sa -P "$$SQLSERVER_PASSWORD" -b "$$@"
+        }
 
-        until /opt/mssql-tools18/bin/sqlcmd \
-          -C -S sqlserver -U sa -P "$$SQLSERVER_PASSWORD" \
-          -Q "SELECT 1" >/dev/null 2>&1; do
-          sleep 2
+        wait_for_database() {
+          local database="$$1"
+          local attempt
+          echo "Waiting for $$database..."
+          for ((attempt = 1; attempt <= 30; attempt++)); do
+            if sql -l 3 -t 3 -d "$$database" -Q "SELECT 1" >/dev/null 2>&1; then
+              return 0
+            fi
+            sleep 2
+          done
+          echo "Timed out waiting for $$database" >&2
+          return 1
+        }
+
+        wait_for_database tempdb
+
+        echo "Creating databases..."
+        sql -d master -i /seed/00_create_database.sql
+
+        for database in BalanceDB PaymentDB TuitionDB UserDB; do
+          wait_for_database "$$database"
         done
 
-        echo "Creating databases and running seed scripts..."
-
         for file in /seed/*.sql; do
-          [ -f "$$file" ] || continue
-
+          [ "$$file" != /seed/00_create_database.sql ] || continue
           echo "Running $$file"
-
-          /opt/mssql-tools18/bin/sqlcmd \
-            -C -S sqlserver -U sa -P "$$SQLSERVER_PASSWORD" \
-            -b -i "$$file"
+          sql -i "$$file"
         done
 
         echo "SQL seed completed."
     environment:
       SQLSERVER_PASSWORD: ${SQLSERVER_PASSWORD}
     volumes:
-      - ./seed/sqlserver:/seed:ro
+      - ./seed/sqlServer:/seed:ro
     depends_on:
       sqlserver:
         condition: service_healthy
